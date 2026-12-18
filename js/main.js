@@ -59,6 +59,19 @@
   updateInterestState();
 })();
 
+// Anti-spam: envia al servidor los ms transcurridos desde que se cargo la pagina.
+// Un POST directo (sin ejecutar la pagina) llega sin este campo y se descarta.
+(function () {
+  var form = document.querySelector(".contact-form");
+  if (!form) return;
+  var field = form.querySelector('input[name="tt"]');
+  if (!field) return;
+  var loaded = Date.now();
+  form.addEventListener("submit", function () {
+    field.value = String(Date.now() - loaded);
+  });
+})();
+
 (function () {
   var params = new URLSearchParams(location.search);
   var success = document.querySelector(".form-feedback-success");

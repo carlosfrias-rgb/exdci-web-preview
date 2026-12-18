@@ -32,6 +32,13 @@
     string message = Request.Form["message"] ?? "";
     string[] areas = Request.Form.GetValues("areas_interes");
 
+    // Filtros anti-spam: descarte silencioso (igual que el honeypot, no se avisa al bot).
+    if (IsSpam(name, email, phone, message))
+    {
+      Response.Redirect(redirectBase + "?enviado=1");
+      return;
+    }
+
     if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email) ||
         string.IsNullOrWhiteSpace(message) || areas == null || areas.Length == 0)
     {
@@ -82,4 +89,52 @@
 
     Response.Redirect(redirectBase + "?enviado=1");
   }
-</script>
+
+  private static int CountUrls(string s)
+  {
+    if (string.IsNullOrEmpty(s)) return 0;
+    string l = s.ToLowerInvariant();
+    int n = 0, i = 0;
+    while ((i = l.IndexOf("http://", i, StringComparison.Ordinal)) >= 0) { n++; i += 7; }
+    i = 0;
+    while ((i = l.IndexOf("https://", i, StringComparison.Ordinal)) >= 0) { n++; i += 8; }
+    i = 0;
+    while ((i = l.IndexOf("www.", i, StringComparison.Ordinal)) >= 0) { n++; i += 4; }
+    return n;
+  }
+
+  private static bool PhoneOk(string p)
+  {
+    p = p.Trim();
+    if (p.Length < 6 || p.Length > 25) return false;
+    foreach (char c in p)
+    {
+      if (!(char.IsDigit(c) || c == '+' || c == '-' || c == ' ' || c == '(' || c == ')' || c == '.')) return false;
+    }
+    return true;
+  }
+
+  private static bool HasBlockChars(string s)
+  {
+    foreach (char c in s) { if (c >= '\u2580' && c <= '\u259F') return true; }
+    return false;
+  }
+
+  private bool IsSpam(string name, string email, string phone, string message)
+  {
+    // 1) Tiempo de relleno medido por JavaScript en el navegador (minimo 4 s).
+    long tt;
+    if (!long.TryParse(Request.Form["tt"], out tt) || tt < 4000) return true;
+
+    // 2) Enlaces: ninguno en nombre/email/telefono; como mucho 1 en el mensaje.
+    if (CountUrls(name) > 0 || CountUrls(email) > 0 || CountUrls(phone) > 0) return true;
+    if (CountUrls(message) > 1) return true;
+
+    // 3) Telefono: solo digitos y signos habituales.
+    if (!string.IsNullOrWhiteSpace(phone) && !PhoneOk(phone)) return true;
+
+    // 4) Mensaje desmesurado o con bloques decorativos.
+    if (message.Length > 3000 || HasBlockChars(message)) return true;
+
+    return false;
+  }</script>
